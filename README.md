@@ -11,7 +11,6 @@ A production-grade, modular multi-vendor checkout system built with Laravel 11. 
 - [Setup Instructions](#setup-instructions)
 - [Credentials](#credentials)
 - [API Reference](#api-reference)
-- [Running Tests](#running-tests)
 - [Scheduled Commands](#scheduled-commands)
 - [Design Decisions & Trade-offs](#design-decisions--trade-offs)
 
@@ -169,6 +168,19 @@ The app uses `MAIL_MAILER=log` by default — confirmation emails are written to
 MAIL_MAILER=smtp
 MAIL_HOST=127.0.0.1
 MAIL_PORT=1025
+```
+
+```bash
+# Queue connection for Order confirmation:
+QUEUE_CONNECTION=sync
+```
+
+## Postman Collection
+
+```bash
+# A ready-to-use Postman collection is available at:
+
+postman/Multi-Vendor-Marketplace.postman_collection.json
 ```
 
 ---
@@ -387,35 +399,7 @@ Valid statuses: `pending`, `confirmed`, `processing`, `shipped`, `delivered`, `c
 
 ---
 
-## Running Tests
-
-```bash
-# All tests (uses SQLite in-memory)
-php artisan test
-
-# With coverage
-php artisan test --coverage
-
-# Specific suite
-php artisan test --testsuite=Unit
-php artisan test --testsuite=Feature
-
-# Specific file
-php artisan test tests/Feature/CheckoutTest.php
-```
-
-Test suites included:
-
-| File                                 | Coverage                                                                    |
-| ------------------------------------ | --------------------------------------------------------------------------- |
-| `tests/Feature/CartTest.php`         | Add, update, remove, clear, grouping, stock validation                      |
-| `tests/Feature/CheckoutTest.php`     | Multi-vendor split, stock deduction, events, empty cart, insufficient stock |
-| `tests/Feature/AdminOrderTest.php`   | Listing, filtering, status update, role enforcement                         |
-| `tests/Unit/CheckoutServiceTest.php` | Service-layer unit tests with mocked DB                                     |
-
----
-
-## Scheduled Commands
+## Scheduled Commands(Optional)
 
 | Job                    | Schedule        | Description                                                           |
 | ---------------------- | --------------- | --------------------------------------------------------------------- |
@@ -434,8 +418,6 @@ Defined in `routes/console.php` using the fluent scheduler API.
 ```sql
 UPDATE products SET stock = stock - ? WHERE id = ? AND stock >= ?
 ```
-
-This guards against the classic TOCTOU (time-of-check / time-of-use) race condition where two concurrent requests both pass the stock check but together exhaust inventory.
 
 **Trade-off:** `FOR UPDATE` locks rows for the duration of the transaction, which adds latency under high concurrency. A Redis-based distributed lock or optimistic locking (via a `version` column) would scale better for very high-throughput scenarios.
 
