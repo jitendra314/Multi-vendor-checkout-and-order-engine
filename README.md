@@ -1,6 +1,6 @@
 # Multi-Vendor Marketplace — Laravel Checkout & Order Engine
 
-A production-grade, modular multi-vendor checkout system built with Laravel 11. Customers can add products from multiple vendors to a single cart; on checkout the system automatically splits the cart into per-vendor orders, deducts stock atomically, and simulates payment — all within a single database transaction.
+A scalable, modular multi-vendor checkout system built with Laravel. Customers can add products from multiple vendors to a single cart; on checkout the system automatically splits the cart into per-vendor orders, deducts stock atomically, and simulates payment — all within a single database transaction.
 
 ---
 
@@ -62,32 +62,6 @@ app/
         ├── Auth/{Login,Register}Request.php
         ├── Cart/{AddToCart,UpdateCartItem}Request.php
         └── Checkout/CheckoutRequest.php
-```
-
-### Data Flow — Checkout
-
-```
-POST /api/checkout
-        │
-        ▼
-CheckoutController
-        │
-        ▼
-CheckoutService::process()
-        │
-        ├─ 1. Load cart + eager-load items.product.vendor
-        ├─ 2. SELECT ... FOR UPDATE on all products (pessimistic lock)
-        ├─ 3. Validate stock for every item → throw ValidationException on failure
-        ├─ 4. Group CartItems by vendor_id
-        │
-        └─ for each vendor group (inside DB::transaction):
-              ├─ Create Order (status: confirmed)
-              ├─ Create OrderItems (snapshot name + price)
-              ├─ Atomic stock decrement: UPDATE products SET stock = stock - ? WHERE stock >= ?
-              └─ Create Payment (status: paid, paid_at: now())
-        │
-        ├─ 5. Delete all CartItems
-        └─ 6. Dispatch OrderPlaced + PaymentSucceeded events
 ```
 
 ---
@@ -439,9 +413,6 @@ The cart is stored in the database rather than the session, enabling multi-devic
 
 The `Payment` record is created inside the checkout transaction and immediately marked `paid`. In production, you would:
 
-1. Create a `pending` payment record.
-2. Redirect the customer to a payment gateway.
-3. Handle the webhook callback to mark it `paid` and trigger `PaymentSucceeded`.
 
 ### 6. Soft Deletes
 
@@ -455,5 +426,4 @@ Admin access is enforced with a `Gate::define('admin', ...)` and the `EnsureIsAd
 
 - A vendor is a logical seller entity, not an authenticated user. Vendor authentication/portal was out of scope.
 - Shipping and tax are not modelled; `total = subtotal` as a deliberate simplification.
-- Currency is implicitly USD with decimal storage. A `money-php` library and explicit currency column would be needed for multi-currency.
 - The `QUEUE_CONNECTION=sync` default means listeners run synchronously. Set `QUEUE_CONNECTION=redis` and run `php artisan queue:work` to move them async in production.
